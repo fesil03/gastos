@@ -151,6 +151,21 @@ entries. Logic lives in `src/insights/projection.ts` (pure, tested in `projectio
   spends still expected) ÷ days left including today. Suggested starting value: the median of the
   last six tracked months. The setting travels with the sync snapshot.
 
+## Captura automática (WeChat Pay / Alipay)
+
+Two ways in, both landing as entries **a revisar** (`review = 1`, counted in every total):
+
+- **Companion app** (`companion/`, Android): reads payment notifications on the phone and opens
+  `#receber=<base64url JSON>` (`src/capture/payload.ts`). No network involved.
+- **Bill import** (Ajustes → *Importar extrato*): the "用于个人对账" CSV export. UTF-8 (WeChat) or
+  GB18030 (Alipay); only completed spending (`收/支 = 支出`), partial refunds netted.
+
+Dedupe (`src/capture/ingest.ts`): the same key is imported once; a payment with the same amount
+as a hand-logged entry within 3 h (or the same day when its time is unknown) is linked to it, not
+added; a bill row also recognises what a notification already brought in. New entries go to the
+archived **A classificar** placeholder or to the category learned for the merchant. Confirming an
+entry in the edit sheet clears the flag and teaches merchant → category (setting `merchantRules`).
+
 ## Category migrations
 
 Categories live in the phone's IndexedDB, so changing them for an existing install takes a migration:
