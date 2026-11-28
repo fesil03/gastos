@@ -1,0 +1,68 @@
+# Builds the Android companion (companion/) on every push that touches it: unit tests, then a
+# signed release APK. The APK is published as a GitHub release so it can be downloaded on the phone:
+#   main            → release "companion-latest"
+#   any other branch → pre-release "companion-<branch>" (for trying a change before it is merged)
+# Signing: a private key from repository secrets if set, else the committed sideload key, so every
+# build carries the same signature and installs over the previous one.
+name: Companion
+
+on:
+  push:
+    branches: ['**']
+    paths: ['companion/**', '.github/workflows/companion.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: companion-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.COMPANION_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/companion.jks"
+            echo "COMPANION_KEYSTORE_PATH=$RUNNER_TEMP/companion.jks" >> "$GITHUB_ENV"
+          else
+            echo "No signing secrets: signing with the committed sideload key (companion/keystore/sideload.jks)."
+          fi
+      - name: Test and build
+        working-directory: companion
+        env:
+          COMPANION_KEYSTORE_PASSWORD: ${{ secrets.COMPANION_KEYSTORE_PASSWORD }}
+          COMPANION_KEY_ALIAS: ${{ secrets.COMPANION_KEY_ALIAS }}
+          COMPANION_KEY_PASSWORD: ${{ secrets.COMPANION_KEY_PASSWORD }}
+        run: gradle --no-daemon :app:testReleaseUnitTest :app:assembleRelease
+      - name: Name the APK
+        run: |
+          mkdir -p out
+          cp companion/app/build/outputs/apk/release/app-release.apk out/gastos-captura.apk
+          sha256sum out/gastos-captura.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gastos-captura
+          path: out/gastos-captura.apk
+          retention-days: 14
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_REF_NAME" = "main" ]; then TAG=companion-latest; PRE=""; else TAG="companion-$(echo "$GITHUB_REF_NAME" | tr -c 'A-Za-z0-9._-' '-' | sed 's/-*$//')"; PRE="--prerelease"; fi
+          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" out/gastos-captura.apk $PRE --target "$GITHUB_SHA" \
+            --title "Gastos · captura ($GITHUB_REF_NAME, build $GITHUB_RUN_NUMBER)" \
+            --notes "APK do app de companhia (commit ${GITHUB_SHA::7}). Instale no celular Android; veja companion/README.md."

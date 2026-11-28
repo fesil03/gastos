@@ -1,0 +1,9 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- ¥ on a receipt -->
+    <path android:fillColor="#F59E0B"
+        android:pathData="M36,30h36v48l-6,-4l-6,4l-6,-4l-6,4l-6,-4l-6,4z" />
+    <path android:fillColor="#020617"
+        android:pathData="M45,40l4,0l5,8l5,-8l4,0l-6.5,10l5.5,0l0,3l-6,0l0,2.5l6,0l0,3l-6,0l0,6l-4,0l0,-6l-6,0l0,-3l6,0l0,-2.5l-6,0l0,-3l5.5,0z" />
+</vector>
