@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useCallback, useEffect } from 'react'
 import { EntryScreen } from './entry/EntryScreen'
 import { ListScreen } from './list/ListScreen'
 import { InsightsScreen } from './insights/InsightsScreen'
@@ -10,9 +10,11 @@ import { migrateTaxonomy } from './db/migrations'
 import { SettingsScreen } from './settings/SettingsScreen'
 import { UpdateBanner } from './ui/UpdateBanner'
 import { Shell, useTab } from './ui/Shell'
+import { Receive } from './capture/Receive'
 
 export default function App() {
   const [tab, setTab] = useTab()
+  const toList = useCallback(() => setTab('list'), [setTab])
   useEffect(() => {
     watchForChanges(db)
     void (async () => {
@@ -36,6 +38,7 @@ export default function App() {
       {tab === 'export' && <ExportScreen />}
       {tab === 'settings' && <SettingsScreen />}
       <UpdateBanner />
+      <Receive onReceived={toList} />
     </Shell>
   )
 }

@@ -5,6 +5,8 @@ import type { Transaction } from '../db/types'
 import { CategoryPicker } from '../entry/CategoryPicker'
 import { keypadToMinor, minorToKeypad } from '../lib/money'
 import { Sheet } from '../ui/Sheet'
+import { db } from '../db/db'
+import { learnFromConfirmation, REVIEW_CATEGORY } from '../capture/ingest'
 
 const CURRENCIES = ['CNY', 'BRL', 'USD', 'EUR']
 
@@ -32,6 +34,8 @@ export function EditSheet({ tx, taxonomy, refCurrency, onClose, onDeleted }: Pro
 
   const cat = taxonomy.categoryById.get(categoryId)
   const group = cat && taxonomy.groupById.get(cat.groupId)
+  const reviewing = tx.review === 1
+  const needsCategory = cat?.name === REVIEW_CATEGORY
 
   async function save() {
     const minor = keypadToMinor(amount.replace(',', '.'))
@@ -39,7 +43,12 @@ export function EditSheet({ tx, taxonomy, refCurrency, onClose, onDeleted }: Pro
     const rate = currency === refCurrency ? 1 : Number(fxRate)
     if (!Number.isFinite(rate) || rate <= 0) return setErr('Taxa inválida')
     if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(date)) return setErr('Data inválida')
+    if (reviewing && needsCategory) {
+      setErr('Escolha a categoria')
+      return setPicker(true)
+    }
     await updateTransaction(tx.id!, {
+      review: undefined, // saving a captured entry is confirming it
       amountMinor: income ? minor : -minor,
       currency,
       fxRate: rate,
@@ -48,12 +57,20 @@ export function EditSheet({ tx, taxonomy, refCurrency, onClose, onDeleted }: Pro
       tags,
       note: note.trim() || undefined,
     })
+    if (reviewing) await learnFromConfirmation(db, tx, categoryId)
     onClose()
   }
 
   return (
-    <Sheet title="Editar lançamento" onClose={onClose} testId="edit-sheet">
+    <Sheet title={reviewing ? 'Revisar gasto capturado' : 'Editar lançamento'} onClose={onClose} testId="edit-sheet">
       <div className="space-y-3 text-sm">
+        {(reviewing || tx.merchant) && (
+          <p className="rounded-xl bg-sky-500/10 px-3 py-2 text-xs text-sky-200" data-testid="capture-info">
+            {tx.channel === 'alipay' ? 'Alipay' : tx.channel === 'wechat' ? 'WeChat Pay' : 'Capturado'}
+            {tx.merchant && <> · <span className="font-medium">{tx.merchant}</span></>}
+            {reviewing && <span className="block text-sky-300/70">Confira a categoria e acrescente uma nota se quiser.</span>}
+          </p>
+        )}
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -149,7 +166,7 @@ export function EditSheet({ tx, taxonomy, refCurrency, onClose, onDeleted }: Pro
           </button>
           <div className="flex-1" />
           <button type="button" data-testid="edit-save" onClick={() => void save()} className="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-semibold text-slate-950">
-            Salvar
+            {reviewing ? 'Confirmar' : 'Salvar'}
           </button>
         </div>
       </div>
@@ -161,6 +178,7 @@ export function EditSheet({ tx, taxonomy, refCurrency, onClose, onDeleted }: Pro
           onPick={(id) => {
             setCategoryId(id)
             setPicker(false)
+            setErr(null)
           }}
         />
       )}

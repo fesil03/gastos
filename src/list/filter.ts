@@ -10,6 +10,8 @@ export interface TxFilter {
   currency?: string
   onlyIncome?: boolean
   onlyExpense?: boolean
+  /** Only captured entries still waiting for review. */
+  onlyReview?: boolean
 }
 
 export function normalize(s: string): string {
@@ -49,8 +51,9 @@ export function filterTransactions(txs: Transaction[], f: TxFilter, categoryById
     if (f.currency && t.currency !== f.currency) return false
     if (f.onlyIncome && t.amountMinor <= 0) return false
     if (f.onlyExpense && t.amountMinor >= 0) return false
+    if (f.onlyReview && t.review !== 1) return false
     if (q) {
-      const hay = `${normalize(t.note ?? '')} ${normalize(t.item ?? '')} ${catName(t.categoryId)}`
+      const hay = `${normalize(t.note ?? '')} ${normalize(t.item ?? '')} ${normalize(t.merchant ?? '')} ${catName(t.categoryId)}`
       if (!hay.includes(q)) return false
       // Allow searching an amount like "18,8" or "18.8"
     }
@@ -76,5 +79,5 @@ export function groupByDay(txs: Transaction[]): { day: string; txs: Transaction[
 }
 
 export function isEmptyFilter(f: TxFilter): boolean {
-  return !f.query && !f.categoryIds?.length && !f.groupIds?.length && !f.tagIds?.length && !f.fromDay && !f.toDay && !f.currency && !f.onlyIncome && !f.onlyExpense
+  return !f.query && !f.categoryIds?.length && !f.groupIds?.length && !f.tagIds?.length && !f.fromDay && !f.toDay && !f.currency && !f.onlyIncome && !f.onlyExpense && !f.onlyReview
 }

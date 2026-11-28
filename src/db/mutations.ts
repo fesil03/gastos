@@ -50,7 +50,7 @@ export async function updateTransaction(id: number, patch: Partial<Transaction>)
   if (next.currency === refCurrency) next.fxRate = 1
   next.refAmountMinor = convertMinor(next.amountMinor, next.fxRate)
   // Drop empty optionals so they don't linger as '' / undefined keys.
-  for (const k of ['note', 'item', 'qty', 'unitPrice'] as const) {
+  for (const k of ['note', 'item', 'qty', 'unitPrice', 'review', 'merchant'] as const) {
     if (next[k] === '' || next[k] === undefined || next[k] === null) delete next[k]
   }
   await db.transactions.put(next)

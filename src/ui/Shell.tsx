@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 
 export type TabId = 'entry' | 'list' | 'insights' | 'export' | 'settings'
 
@@ -23,13 +23,11 @@ export function useTab(): [TabId, (t: TabId) => void] {
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
-  return [
-    tab,
-    (t) => {
-      setTab(t)
-      history.replaceState(null, '', t === 'entry' ? location.pathname : `#${t}`)
-    },
-  ]
+  const go = useCallback((t: TabId) => {
+    setTab(t)
+    history.replaceState(null, '', t === 'entry' ? location.pathname : `#${t}`)
+  }, [])
+  return [tab, go]
 }
 
 export function Shell({ tab, onTab, children }: { tab: TabId; onTab: (t: TabId) => void; children: ReactNode }) {

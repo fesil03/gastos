@@ -1,7 +1,10 @@
 // Data model — spec §5. Money is integers in minor units, dates are local naive ISO.
 // Payment method is deliberately NOT tracked (spec §2): one less field on the entry path.
 
-export type TxSource = 'manual' | 'wallet-import'
+export type TxSource = 'manual' | 'wallet-import' | 'notification' | 'wechat-bill' | 'alipay-bill'
+
+/** Where an automatically captured payment came from. */
+export type PayChannel = 'wechat' | 'alipay'
 
 export interface Transaction {
   id?: number
@@ -25,6 +28,14 @@ export interface Transaction {
    * the earliest real timestamp is 00:02:49 — so the marker is unambiguous.
    */
   timeUnknown?: 0 | 1
+  /**
+   * Captured automatically (payment notification or bill import) and not yet looked at. Counts in
+   * every total like any entry; confirming it in the edit sheet clears the flag. Absent = reviewed.
+   */
+  review?: 1
+  /** Counterparty as the payment app named it ("瑞幸咖啡"), for captured entries. */
+  merchant?: string
+  channel?: PayChannel
   createdAt: string
 }
 
