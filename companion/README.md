@@ -16,7 +16,7 @@ entries "a revisar". It has **no internet permission**: payments reach Gastos on
 Payment → notification "N gastos para enviar ao Gastos" → tap → Gastos opens, files them under
 *a revisar* → open each, pick/confirm the category, add a note → **Confirmar**. Confirming a
 merchant teaches Gastos its category for next time. A payment already logged by hand (same
-amount, within 3 h) is linked, not doubled; the same payment sent twice is imported once.
+amount, same day or within 3 h) is linked, not doubled; the same payment sent twice is imported once.
 
 ## Tuning the parser
 Notification formats are not documented and change between app versions. The main screen keeps

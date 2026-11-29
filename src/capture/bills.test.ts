@@ -56,6 +56,12 @@ describe('parseBill', () => {
     expect(r.skipped).toEqual({ 'sem efeito no saldo': 1, 'canceladas ou reembolsadas': 1 })
   })
 
+  it('copes with Alipay mixing CRLF (preamble) and LF (table) in one file', () => {
+    const [pre, table] = ALIPAY.split('交易时间,')
+    const mixed = pre.replace(/\n/g, '\r\n') + '交易时间,' + table
+    expect(parseBill(mixed).payments).toHaveLength(2)
+  })
+
   it('decodes GB18030 bytes', () => {
     // "支出" in GB18030
     expect(decodeBill(new Uint8Array([0xd6, 0xa7, 0xb3, 0xf6]))).toBe('支出')

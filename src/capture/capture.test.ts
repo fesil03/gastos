@@ -97,11 +97,21 @@ describe('ingestPayments', () => {
     expect(t.review).toBeUndefined()
   })
 
-  it('does not match a different amount, or one more than 3 hours away', async () => {
+  it('does not match a different amount, or another day more than 3 hours away', async () => {
     await db.transactions.add(manual({ amountMinor: -2_600, refAmountMinor: -2_600 }))
-    await db.transactions.add(manual({ date: '2026-11-28T16:00:00' }))
+    await db.transactions.add(manual({ date: '2026-11-29T16:00:00' }))
     const r = await ingestPayments(db, [pay()], 'notification')
     expect(r.added).toBe(1)
+  })
+
+  it('matches a hand entry logged later the same day', async () => {
+    await db.transactions.add(manual({ date: '2026-11-28T22:55:00' }))
+    expect((await ingestPayments(db, [pay()], 'notification')).matchedManual).toBe(1)
+  })
+
+  it('matches across midnight within 3 hours', async () => {
+    await db.transactions.add(manual({ date: '2026-11-29T01:10:00' }))
+    expect((await ingestPayments(db, [pay({ date: '2026-11-28T23:30:00' })], 'notification')).matchedManual).toBe(1)
   })
 
   it('matches a hand entry with no recorded time on the same day', async () => {

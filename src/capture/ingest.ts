@@ -13,7 +13,7 @@ import { fromLocalIso, nowIso, toLocalIso } from '../lib/dates'
 /** Placeholder for captured entries whose merchant has no learned category yet. Archived: never offered in the picker. */
 export const REVIEW_CATEGORY = 'A classificar'
 export const MERCHANT_RULES_KEY = 'merchantRules'
-/** A hand-logged entry this close to a captured payment, for the same amount, is the same spend. */
+/** A hand-logged entry for the same amount on the same day, or this close across midnight, is the same spend. */
 export const MATCH_WINDOW_MIN = 180
 
 export interface IncomingPayment {
@@ -79,8 +79,8 @@ export async function ingestPayments(db: GastosDB, payments: IncomingPayment[], 
         report.alreadyHad++
         continue
       }
-      // Same spend already logged by hand? Closest same-amount entry within the window, or on the
-      // same day when the hand entry's clock time was never recorded.
+      // Same spend already logged by hand? The closest same-amount entry on the same day (people
+      // log later in the day), or within the window across midnight.
       const refMinor = -convertMinor(p.amountMinor, fx)
       const lo = [`${p.date.slice(0, 10)}T00:00:00`, shift(p.date, -MATCH_WINDOW_MIN)].sort()[0]
       const hi = [`${p.date.slice(0, 10)}T23:59:59`, shift(p.date, MATCH_WINDOW_MIN)].sort()[1]
@@ -89,7 +89,7 @@ export async function ingestPayments(db: GastosDB, payments: IncomingPayment[], 
       const match = near
         .filter((t) => !claimed.has(t.id!) && t.refAmountMinor === refMinor)
         .filter((t) => (t.source === 'manual' && !t.externalHash) || (!!opts.matchCaptured && isCaptured(t)))
-        .filter((t) => t.timeUnknown === 1 ? t.date.slice(0, 10) === p.date.slice(0, 10) : minutesApart(t.date, p.date) <= MATCH_WINDOW_MIN)
+        .filter((t) => t.date.slice(0, 10) === p.date.slice(0, 10) || minutesApart(t.date, p.date) <= MATCH_WINDOW_MIN)
         .sort((a, b) => minutesApart(a.date, p.date) - minutesApart(b.date, p.date))[0]
       if (match && isCaptured(match)) {
         claimed.add(match.id!)

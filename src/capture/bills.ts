@@ -4,6 +4,7 @@
 import Papa from 'papaparse'
 import type { PayChannel } from '../db/types'
 import type { IncomingPayment } from './ingest'
+import { readXlsxRows } from './xlsx'
 
 export interface BillParse {
   channel: PayChannel
@@ -57,7 +58,19 @@ function fallbackKey(...parts: string[]): string {
 }
 
 export function parseBill(text: string): BillParse {
-  const rows = Papa.parse<string[]>(text, { skipEmptyLines: true }).data.map((r) => r.map(clean))
+  // Alipay ends its preamble lines with CRLF and the table with LF; one newline style for Papa.
+  return parseBillRows(Papa.parse<string[]>(text.replace(/\r\n?/g, '\n'), { delimiter: ',', newline: '\n', skipEmptyLines: true }).data)
+}
+
+/** A bill file as the user picked it: .csv (WeChat or Alipay) or .xlsx (WeChat's current export). */
+export async function readBillFile(name: string, bytes: ArrayBuffer | Uint8Array): Promise<BillParse> {
+  if (/\.xlsx$/i.test(name)) return parseBillRows(await readXlsxRows(bytes, (h) => (COLS.time as readonly string[]).includes(h.trim())))
+  if (/\.(zip|xls)$/i.test(name)) throw new Error('Abra o .zip (a senha vem no app) e escolha o .csv ou .xlsx de dentro.')
+  return parseBill(decodeBill(bytes))
+}
+
+export function parseBillRows(raw: string[][]): BillParse {
+  const rows = raw.map((r) => r.map(clean))
   const headerAt = rows.findIndex((r) => r.some((c) => (COLS.time as readonly string[]).includes(c)) && r.some((c) => c.startsWith('金额')) && r.includes('收/支'))
   if (headerAt < 0) throw new Error('Não reconheci este arquivo como extrato do WeChat Pay ou do Alipay.')
   const header = rows[headerAt]

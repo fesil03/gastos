@@ -157,11 +157,12 @@ Two ways in, both landing as entries **a revisar** (`review = 1`, counted in eve
 
 - **Companion app** (`companion/`, Android): reads payment notifications on the phone and opens
   `#receber=<base64url JSON>` (`src/capture/payload.ts`). No network involved.
-- **Bill import** (Ajustes → *Importar extrato*): the "用于个人对账" CSV export. UTF-8 (WeChat) or
-  GB18030 (Alipay); only completed spending (`收/支 = 支出`), partial refunds netted.
+- **Bill import** (Ajustes → *Importar extrato*): the "用于个人对账" export — WeChat's .xlsx (read
+  by `src/capture/xlsx.ts`, no dependency) or a CSV (UTF-8 WeChat, GB18030 Alipay with mixed
+  newlines); only completed spending (`收/支 = 支出`), partial refunds netted.
 
 Dedupe (`src/capture/ingest.ts`): the same key is imported once; a payment with the same amount
-as a hand-logged entry within 3 h (or the same day when its time is unknown) is linked to it, not
+as a hand-logged entry on the same day (or within 3 h across midnight) is linked to it, not
 added; a bill row also recognises what a notification already brought in. New entries go to the
 archived **A classificar** placeholder or to the category learned for the merchant. Confirming an
 entry in the edit sheet clears the flag and teaches merchant → category (setting `merchantRules`).
