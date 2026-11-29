@@ -10,8 +10,7 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 
 /**
- * Watches notifications from WeChat and Alipay only. Everything else is ignored without being read
- * further. A payment is stored on the phone and summarised in one "N gastos para enviar" notification.
+ * Watches Alipay notifications only. Everything else is ignored without being read further. A payment is stored on the phone and summarised in one "N gastos para enviar" notification.
  */
 class PaymentListener : NotificationListenerService() {
 

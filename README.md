@@ -151,21 +151,20 @@ entries. Logic lives in `src/insights/projection.ts` (pure, tested in `projectio
   spends still expected) ÷ days left including today. Suggested starting value: the median of the
   last six tracked months. The setting travels with the sync snapshot.
 
-## Captura automática (WeChat Pay / Alipay)
+## Captura automática (Alipay)
 
-Two ways in, both landing as entries **a revisar** (`review = 1`, counted in every total):
-
-- **Companion app** (`companion/`, Android): reads payment notifications on the phone and opens
-  `#receber=<base64url JSON>` (`src/capture/payload.ts`). No network involved.
-- **Bill import** (Ajustes → *Importar extrato*): the "用于个人对账" export — WeChat's .xlsx (read
-  by `src/capture/xlsx.ts`, no dependency) or a CSV (UTF-8 WeChat, GB18030 Alipay with mixed
-  newlines); only completed spending (`收/支 = 支出`), partial refunds netted.
+The Android companion (`companion/`) reads **Alipay** payment notifications on the phone and opens
+`#receber=<base64url JSON>` (`src/capture/payload.ts`); no network involved. Payments land as
+entries **a revisar** (`review = 1`, counted in every total).
 
 Dedupe (`src/capture/ingest.ts`): the same key is imported once; a payment with the same amount
 as a hand-logged entry on the same day (or within 3 h across midnight) is linked to it, not
-added; a bill row also recognises what a notification already brought in. New entries go to the
-archived **A classificar** placeholder or to the category learned for the merchant. Confirming an
-entry in the edit sheet clears the flag and teaches merchant → category (setting `merchantRules`).
+added. New entries go to the archived **A classificar** placeholder or to the category learned
+for the merchant. Confirming an entry in the edit sheet clears the flag and teaches merchant →
+category (setting `merchantRules`).
+
+(A WeChat/Alipay bill importer was built and dropped in Nov 2026: the payments missing from
+Gastos were out-of-budget by design — other people, travel, rent. See git history.)
 
 ## Category migrations
 

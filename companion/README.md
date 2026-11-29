@@ -1,6 +1,7 @@
 # Gastos · captura (Android companion)
 
-Reads WeChat Pay and Alipay **payment notifications** on the phone and hands them to Gastos as
+Reads **Alipay payment notifications** on the phone (Alipay only, by choice: one source, one
+format; WeChat carries chats and is not read at all), and hands them to Gastos as
 entries "a revisar". It has **no internet permission**: payments reach Gastos only as a
 `#receber=` link that Android opens in the Gastos app (see `src/capture/payload.ts`).
 
@@ -10,7 +11,7 @@ entries "a revisar". It has **no internet permission**: payments reach Gastos on
    the browser once).
 2. Open **Gastos · captura** → *Permitir leitura de notificações* → turn it on.
 3. Samsung: Settings → Battery → Background usage limits → *Never sleeping apps* → add it.
-   Keep WeChat (微信支付) and Alipay notifications on.
+   Keep Alipay notifications on, including payment/transaction ones.
 
 ## Flow
 Payment → notification "N gastos para enviar ao Gastos" → tap → Gastos opens, files them under
@@ -20,7 +21,7 @@ amount, same day or within 3 h) is linked, not doubled; the same payment sent tw
 
 ## Tuning the parser
 Notification formats are not documented and change between app versions. The main screen keeps
-the last 100 WeChat Pay / Alipay notifications and what was read from them (*Copiar tudo*).
+the last 100 Alipay notifications that carry an amount, and what was read from them (*Copiar tudo*).
 Parser and tests: `app/src/main/.../PaymentParser.kt`, `app/src/test/.../PaymentParserTest.kt`.
 
 ## Build

@@ -47,13 +47,13 @@ class MainActivity : Activity() {
     private fun render() {
         root.removeAllViews()
         heading("Gastos · captura")
-        note("Lê só as notificações de pagamento do WeChat Pay e do Alipay. Sem acesso à internet: os gastos vão para o Gastos por um link que você toca.")
+        note("Lê só as notificações de pagamento do Alipay. Sem acesso à internet: os gastos vão para o Gastos por um link que você toca.")
 
         val listening = listenerEnabled()
         section("1. Permissão")
         note(if (listening) "✓ Lendo notificações de pagamento." else "✗ Ainda sem permissão para ler notificações.")
         if (!listening) button("Permitir leitura de notificações") { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
-        note("Samsung: em Configurações → Bateria → Limites de uso em segundo plano, ponha este app em \"Apps que nunca suspendem\". E deixe ligadas as notificações do WeChat (微信支付) e do Alipay.")
+        note("Samsung: em Configurações → Bateria → Limites de uso em segundo plano, ponha este app em \"Apps que nunca suspendem\". E deixe ligadas as notificações do Alipay, incluindo as de pagamento/transação.")
 
         val pending = store.pending()
         section("2. Para enviar (${pending.size})")
@@ -69,7 +69,7 @@ class MainActivity : Activity() {
         val sent = store.sent()
         if (sent.isNotEmpty()) button("Reenviar os últimos ${minOf(20, sent.size)} enviados") { SendActivity.send(this, sent.takeLast(20)) }
         button("Simular um pagamento (teste, ¥0,01)") {
-            store.add(Payment("wechat", 1, "TESTE"), System.currentTimeMillis())
+            store.add(Payment("alipay", 1, "TESTE"), System.currentTimeMillis())
             PaymentListener.notifyPending(this)
             render()
         }
@@ -77,7 +77,7 @@ class MainActivity : Activity() {
 
         val raw = store.raw()
         section("3. Notificações lidas (${raw.size})")
-        note("O que chegou do WeChat Pay e do Alipay e o que foi entendido. Se algum pagamento não for reconhecido, copie e cole no Claude para ajustar.")
+        note("O que chegou do Alipay e o que foi entendido. Se algum pagamento não for reconhecido, copie e cole no Claude para ajustar.")
         if (raw.isNotEmpty()) {
             button("Copiar tudo") {
                 val txt = raw.joinToString("\n\n") { "[${it.at}] ${it.pkg}\nTÍTULO: ${it.title}\nTEXTO: ${it.text}\n→ ${it.parsed}" }

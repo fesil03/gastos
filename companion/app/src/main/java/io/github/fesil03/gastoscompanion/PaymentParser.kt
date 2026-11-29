@@ -7,13 +7,12 @@ import java.math.RoundingMode
 data class Payment(val channel: String, val amountFen: Long, val merchant: String?)
 
 /**
- * Reads WeChat Pay / Alipay payment notifications. Pure Kotlin, no Android types, so it is unit
- * tested on the JVM. Deliberately strict: a chat message that happens to mention "¥" must never
- * become an expense, so WeChat is only read from the 微信支付 service account, and anything that
- * reads like money coming IN (收款, 到账, 退款 …) is ignored.
+ * Reads Alipay payment notifications — Alipay only, by choice: payments are concentrated there and
+ * it carries few non-payment notifications, so there is one source and one format to get right.
+ * Pure Kotlin, no Android types, so it is unit tested on the JVM. Anything that reads like money
+ * coming IN (收款, 到账, 退款 …) is ignored.
  */
 object PaymentParser {
-    const val WECHAT = "com.tencent.mm"
     const val ALIPAY = "com.eg.android.AlipayGphone"
 
     private val EXPENSE = Regex("支付成功|付款成功|成功付款|已支付|支付凭证|付款凭证|消费|支出|扣款|付款|交易提醒|自动扣费")
@@ -31,23 +30,17 @@ object PaymentParser {
         Regex("「([^」]{1,30})」"),
     )
 
-    fun channelOf(pkg: String): String? = when (pkg) {
-        WECHAT -> "wechat"
-        ALIPAY -> "alipay"
-        else -> null
-    }
+    fun channelOf(pkg: String): String? = if (pkg == ALIPAY) "alipay" else null
 
-    /** Worth keeping in the raw log (for tuning the parser): same gate as parse, minus the keywords. */
+    /** Worth keeping in the raw log (for tuning the parser): any Alipay notification with an amount. */
     fun isCandidate(pkg: String, title: String?, text: String?): Boolean {
-        val ch = channelOf(pkg) ?: return false
+        if (channelOf(pkg) == null) return false
         val all = "${title.orEmpty()}\n${text.orEmpty()}"
-        if (ch == "wechat" && !fromWeChatPay(title, text)) return false
         return AMOUNT_SYMBOL.containsMatchIn(all) || AMOUNT_YUAN.containsMatchIn(all)
     }
 
     fun parse(pkg: String, title: String?, text: String?): Payment? {
         val ch = channelOf(pkg) ?: return null
-        if (ch == "wechat" && !fromWeChatPay(title, text)) return null
         val all = "${title.orEmpty()}\n${text.orEmpty()}"
         if (INCOME.containsMatchIn(all)) return null
         if (!EXPENSE.containsMatchIn(all)) return null
@@ -55,10 +48,6 @@ object PaymentParser {
         if (amount <= 0) return null
         return Payment(ch, amount, merchant(all))
     }
-
-    /** WeChat posts every chat through the same package; only the 微信支付 account is a payment. */
-    private fun fromWeChatPay(title: String?, text: String?): Boolean =
-        title?.trim()?.startsWith("微信支付") == true || text?.trim()?.startsWith("微信支付") == true
 
     fun amountFen(s: String): Long? {
         val m = AMOUNT_SYMBOL.find(s) ?: AMOUNT_YUAN.find(s) ?: return null
@@ -74,7 +63,7 @@ object PaymentParser {
     fun merchant(s: String): String? {
         for (re in MERCHANT) {
             val v = re.find(s)?.groupValues?.get(1)?.trim()?.trimEnd('。', '.', '，', ',')
-            if (!v.isNullOrBlank() && !v.contains("微信支付") && !v.contains("支付宝")) return v
+            if (!v.isNullOrBlank() && !v.contains("支付宝")) return v
         }
         return null
     }

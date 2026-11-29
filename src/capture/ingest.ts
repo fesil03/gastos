@@ -1,5 +1,5 @@
-// Turns automatically captured payments (companion notifications now, bill exports later) into
-// entries "a revisar". Three outcomes per payment:
+// Turns payments captured by the companion app (Alipay notifications) into entries "a revisar".
+// Three outcomes per payment:
 //   - already here (same key imported before)            → skipped
 //   - matches an entry logged by hand (same amount, close in time) → linked, nothing added
 //   - new                                                  → added with review = 1
@@ -17,21 +17,17 @@ export const MERCHANT_RULES_KEY = 'merchantRules'
 export const MATCH_WINDOW_MIN = 180
 
 export interface IncomingPayment {
-  key: string // unique per payment and source, e.g. 'cap:wechat:…' or 'bill:alipay:<order no>'
+  key: string // unique per payment, e.g. 'cap:alipay:…'
   channel: PayChannel
   amountMinor: number // spent, positive, CNY fen
   date: string // local naive ISO
   merchant?: string
-  /** What was bought, when the source says (bill imports). Goes to the entry's item field. */
-  item?: string
 }
 
 export interface IngestReport {
   added: number
   alreadyHad: number
   matchedManual: number
-  /** Bill rows that a notification had already brought in. */
-  matchedCaptured: number
   /** Ids of the entries added, in input order. */
   addedIds: number[]
 }
@@ -55,18 +51,9 @@ export async function getMerchantRules(db: GastosDB): Promise<Record<string, num
 const shift = (iso: string, minutes: number) => toLocalIso(new Date(fromLocalIso(iso).getTime() + minutes * 60_000))
 const minutesApart = (a: string, b: string) => Math.abs(fromLocalIso(a).getTime() - fromLocalIso(b).getTime()) / 60_000
 
-export interface IngestOptions {
-  /**
-   * Bill imports: also recognise payments a notification already brought in (captured rows, and
-   * hand entries a notification was linked to). Their order number isn't stored; the match is by
-   * amount and time again on every import, so re-importing a bill stays idempotent.
-   */
-  matchCaptured?: boolean
-}
-
-export async function ingestPayments(db: GastosDB, payments: IncomingPayment[], source: TxSource, opts: IngestOptions = {}): Promise<IngestReport> {
+export async function ingestPayments(db: GastosDB, payments: IncomingPayment[], source: TxSource): Promise<IngestReport> {
   const reviewCat = await ensureReviewCategory(db)
-  const report: IngestReport = { added: 0, alreadyHad: 0, matchedManual: 0, matchedCaptured: 0, addedIds: [] }
+  const report: IngestReport = { added: 0, alreadyHad: 0, matchedManual: 0, addedIds: [] }
   await db.transaction('rw', db.transactions, db.settings, async () => {
     const refCurrency = await getSetting(db, 'refCurrency', DEFAULT_REF_CURRENCY)
     const fx = refCurrency === 'CNY' ? 1 : ((await getSetting<number | null>(db, 'fxRate:CNY', null)) ?? 1)
@@ -85,20 +72,13 @@ export async function ingestPayments(db: GastosDB, payments: IncomingPayment[], 
       const lo = [`${p.date.slice(0, 10)}T00:00:00`, shift(p.date, -MATCH_WINDOW_MIN)].sort()[0]
       const hi = [`${p.date.slice(0, 10)}T23:59:59`, shift(p.date, MATCH_WINDOW_MIN)].sort()[1]
       const near = await db.transactions.where('date').between(lo, hi, true, true).toArray()
-      const isCaptured = (t: Transaction) => t.source === 'notification' || (t.source === 'manual' && !!t.externalHash?.startsWith('cap:'))
       const match = near
-        .filter((t) => !claimed.has(t.id!) && t.refAmountMinor === refMinor)
-        .filter((t) => (t.source === 'manual' && !t.externalHash) || (!!opts.matchCaptured && isCaptured(t)))
+        .filter((t) => !claimed.has(t.id!) && t.source === 'manual' && !t.externalHash && t.refAmountMinor === refMinor)
         .filter((t) => t.date.slice(0, 10) === p.date.slice(0, 10) || minutesApart(t.date, p.date) <= MATCH_WINDOW_MIN)
         .sort((a, b) => minutesApart(a.date, p.date) - minutesApart(b.date, p.date))[0]
-      if (match && isCaptured(match)) {
-        claimed.add(match.id!)
-        report.matchedCaptured++
-        continue
-      }
       if (match) {
         claimed.add(match.id!)
-        // Link it, so a later bill import recognises this spend too. The entry itself is untouched.
+        // Link it (the same link can't match again); the entry itself is untouched.
         const link: Partial<Transaction> = { externalHash: p.key, channel: p.channel }
         if (p.merchant && !match.merchant) link.merchant = p.merchant
         await db.transactions.update(match.id!, link)
@@ -120,7 +100,6 @@ export async function ingestPayments(db: GastosDB, payments: IncomingPayment[], 
         createdAt,
       }
       if (p.merchant) tx.merchant = p.merchant
-      if (p.item) tx.item = p.item
       const id = (await db.transactions.add(tx)) as number
       report.added++
       report.addedIds.push(id)

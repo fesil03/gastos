@@ -4,7 +4,6 @@ import { useSetting } from '../db/hooks'
 import { DEFAULT_REF_CURRENCY } from '../db/types'
 import { applyUpdate, isIos, promptInstall, pwaState, subscribe } from '../pwa'
 import { ImportScreen } from '../ui/ImportScreen'
-import { BillImport } from '../capture/BillImport'
 import { SyncCard } from './SyncCard'
 import { UntrackedPeriods } from './UntrackedPeriods'
 
@@ -81,7 +80,6 @@ export function SettingsScreen() {
         </div>
       </section>
 
-      <BillImport />
       <ImportScreen />
     </div>
   )

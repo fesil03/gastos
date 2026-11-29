@@ -1,7 +1,7 @@
 // Data model — spec §5. Money is integers in minor units, dates are local naive ISO.
 // Payment method is deliberately NOT tracked (spec §2): one less field on the entry path.
 
-export type TxSource = 'manual' | 'wallet-import' | 'notification' | 'wechat-bill' | 'alipay-bill'
+export type TxSource = 'manual' | 'wallet-import' | 'notification'
 
 /** Where an automatically captured payment came from. */
 export type PayChannel = 'wechat' | 'alipay'
